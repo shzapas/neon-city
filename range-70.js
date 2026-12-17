@@ -22,7 +22,7 @@ function launch(root,onExit,onReward){
  function text(){el('rangeScore').textContent=state.score+' ОЧКОВ · '+(state.round?Math.max(0,Math.ceil((state.until-performance.now())/1000)):'30')+' С';el('rangeKits').querySelectorAll('button').forEach((b,i)=>b.classList.toggle('active',i===state.kit))}
  el('rangeKits').innerHTML=kits.map((k,i)=>'<button data-kit="'+i+'">'+k.name+'<small>'+k.label+'</small></button>').join('');
  el('rangeKits').querySelectorAll('button').forEach(b=>b.onclick=()=>{state.kit=Number(b.dataset.kit);text()});
- function resetTargets(){state.targets=Array.from({length:6},(_,i)=>({x:.18+(i%3)*.32,y:.29+Math.floor(i/3)*.24,phase:i*1.6,hitUntil:0}));state.drawn=null}
+ function resetTargets(){state.targets=Array.from({length:6},(_,i)=>({x:.18+(i%3)*.32,y:.29+Math.floor(i/3)*.24,phase:i*1.6,hitUntil:0}));state.drawn=null;state.lastVisual=0}
  resetTargets();text();el('rangeMessage').textContent='Выбери бластер (1–3). Мышь / касание — прицел; клик / пробел — импульс; Esc — выход.';
  function end(){
    if(!state.round)return;state.round=false;
