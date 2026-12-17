@@ -5,10 +5,19 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: world70-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   browsers:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 12
+    env:
+      TEST_BROWSER: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -16,19 +25,48 @@ jobs:
           node-version: '22'
       - run: npm install --ignore-scripts
       - run: npm run prepare7
-      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: node --check range-70.js && node --check range-visual-70.mjs && node --check physics-70.mjs && node --check interior-70.mjs && node --check graphics-63.mjs && npm run test7
       - name: Stage tested static release
+        if: matrix.browser == 'chromium'
         run: |
           mkdir -p release
           cp index.html range-70.js range-visual-70.mjs graphics-63.mjs physics-70.mjs interior-70.mjs .nojekyll release/
           cp -R assets vendor release/
+          cd release
+          find . -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/world70-sha256.txt
+          cp /tmp/world70-sha256.txt SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: matrix.browser == 'chromium'
+        with:
+          name: world70-chromium-candidate
+          path: release/
+          include-hidden-files: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: world70-screenshots-${{ matrix.browser }}
+          path: test-results/
+  verified-release:
+    needs: browsers
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: world70-chromium-candidate
+          path: release/
+      - name: Verify release
+        run: |
+          cd release
+          sha256sum -c SHA256SUMS
+          test -f .nojekyll
+          test -s index.html
+          test -s vendor/rapier/rapier.mjs
+          test -s vendor/three.module.min.js
+          test -s vendor/addons/loaders/GLTFLoader.js
+          for i in 0 1 2 3; do test -s assets/car-$i.gltf; done
       - uses: actions/upload-artifact@v4
         with:
           name: world70-tested-static-site
           path: release/
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: world70-screenshots
-          path: test-results/
+          include-hidden-files: true
