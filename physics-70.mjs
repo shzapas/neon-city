@@ -8,7 +8,7 @@ export async function createCityPhysics(){
  const body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(0,2.4,0));
  const collider=world.createCollider(R.ColliderDesc.capsule(1.5,.9),body),controller=world.createCharacterController(.08);
  world.step();
- return {walk(q,dx,dz){body.setTranslation({x:q.x,y:2.4,z:q.z},true);world.step();controller.computeColliderMovement(collider,{x:dx,y:0,z:dz});let m=controller.computedMovement();return {x:q.x+m.x,z:q.z+m.z}}};
+ return {destroy(){world.removeCharacterController(controller);world.free()},walk(q,dx,dz){body.setTranslation({x:q.x,y:2.4,z:q.z},true);world.step();controller.computeColliderMovement(collider,{x:dx,y:0,z:dz});let m=controller.computedMovement();return {x:q.x+m.x,z:q.z+m.z}}};
 }
 export async function createRoomPhysics(){
  const R=await getRapier(),world=new R.World({x:0,y:-9.81,z:0});
