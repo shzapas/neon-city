@@ -26,7 +26,8 @@ async function check(browserType,name,size,query,expected){
   // Capture cancellation and release via actual touchscreen on Chromium.
   if(browserType===chromium){const cdp=await context.newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]});await page.waitForFunction(()=>document.querySelector('[data-hold="brake"]').classList.contains('active'));await page.waitForTimeout(600);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForFunction(()=>!document.querySelector('[data-hold="brake"]').classList.contains('active'))}
   assert.equal(await brake.evaluate(b=>!b.dispatchEvent(new Event('contextmenu',{bubbles:true,cancelable:true}))),true);
-  assert.equal(await brake.evaluate(b=>getComputedStyle(b).userSelect),'none');
+  assert.equal(await brake.evaluate(b=>{const style=getComputedStyle(b);return style.getPropertyValue('user-select')||style.getPropertyValue('-webkit-user-select')}),'none');
+  assert.equal(await brake.evaluate(b=>!b.dispatchEvent(new Event('selectstart',{bubbles:true,cancelable:true}))),true);
   await page.locator('#cityTime').tap();await page.locator('#rainToggle').tap();await page.screenshot({path:'test-results/'+name+'.png'});
   await page.locator('#home').tap();if(expected==='three'){await page.locator('#quality63').tap();assert.equal(await page.locator('#game').getAttribute('data-quality'),'high');await page.locator('#quality63').tap();assert.equal(await page.locator('#game').getAttribute('data-quality'),'mobile')}
   const saved=await page.evaluate(()=>localStorage.getItem('neon-city-6-save-v1'));assert.ok(saved);await page.reload();await page.locator('#play').waitFor();assert.equal(await page.evaluate(()=>localStorage.getItem('neon-city-6-save-v1')),saved);
