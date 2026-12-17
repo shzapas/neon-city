@@ -16,7 +16,9 @@
 #include "Engine/PointLight.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/SkyLight.h"
-#include "Engine/SkyAtmosphere.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "CollisionQueryParams.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/TextRenderActor.h"
 #include "Engine/Canvas.h"
 #include "Engine/World.h"
@@ -139,7 +141,7 @@ void ANeonCar::Exit()
 {
     if(!Driver || FMath::Abs(Speed)>120)return;
     auto* PC=Cast<APlayerController>(GetController());if(!PC)return;
-    FHitResult Hit; const FVector Out=GetActorLocation()+GetActorRightVector()*220+FVector(0,0,90);
+    const FVector Out=GetActorLocation()+GetActorRightVector()*220+FVector(0,0,90);
     FCollisionQueryParams Params; Params.AddIgnoredActor(this); Params.AddIgnoredActor(Driver);
     if(GetWorld()->OverlapBlockingTestByChannel(Out,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(42,96),Params))return;
     ANeonWalker* Walker=Driver;Driver=nullptr;Speed=Steer=Throttle=0;
@@ -159,7 +161,7 @@ void ANeonCar::Tick(float Dt)
     Super::Tick(Dt); if(!Driver)return;
     Speed=FMath::FInterpTo(Speed,Throttle*(Throttle<0?850.f:2400.f),Dt,Throttle==0?2.2f:1.4f);
     FRotator Rotation=GetActorRotation(); Rotation.Yaw+=Steer*FMath::Clamp(Speed/650.f,-1.f,1.f)*Dt*85;
-    FHitResult TurnHit; SetActorRotation(Rotation);
+    SetActorRotation(Rotation);
     FHitResult Hit; AddActorWorldOffset(GetActorForwardVector()*Speed*Dt,true,&Hit);
     if(Hit.bBlockingHit)Speed*=.15f;
 }
@@ -179,7 +181,7 @@ bool ANeonTarget::ActivateHit()
 }
 void ANeonTarget::Restore()
 {
-    bAvailable=true;SetActorHiddenInGame(false);SetActorEnableCollision(true);Tint(Mesh,FLinearColor(.1,.85,.9));
+    GetWorldTimerManager().ClearTimer(RestoreTimer);bAvailable=true;SetActorHiddenInGame(false);SetActorEnableCollision(true);Tint(Mesh,FLinearColor(.1,.85,.9));
 }
 
 ANeonGameMode::ANeonGameMode()
