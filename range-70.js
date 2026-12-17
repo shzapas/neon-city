@@ -60,7 +60,7 @@ function launch(root,onExit,onReward){
    const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),d=Math.min(devicePixelRatio||1,1.5);
    if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)}
    const targets=state.targets.map(o=>({xy:position(o,t),hit:o.hitUntil>t}));
-   if(visual){try{visual.render(w,h,targets,kits[state.kit].color,t);pane.dataset.renderer='three'}catch(e){visual.destroy();visual=null;pane.dataset.renderer='canvas'}}
+   if(visual){try{if(!state.lastVisual||t-state.lastVisual>=32){visual.render(w,h,targets,kits[state.kit].color,t);state.lastVisual=t}pane.dataset.renderer='three'}catch(e){visual.destroy();visual=null;pane.dataset.renderer='canvas'}}
    g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
    if(!visual){
      const bg=g.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#1b2c47');bg.addColorStop(.55,'#172334');bg.addColorStop(1,'#080e18');g.fillStyle=bg;g.fillRect(0,0,w,h);
