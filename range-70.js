@@ -17,7 +17,7 @@ function launch(root,onExit,onReward){
  if(active)return;
  const pane=el('range70')||mount(root),canvas=el('rangeCanvas'),g=canvas.getContext('2d');
  pane.hidden=false;pane.dataset.renderer='canvas';el('rangeStart').hidden=false;el('rangeStart').textContent='СТАРТ';
- const state={pane,canvas,g,onExit,onReward,kit:0,round:false,score:0,shots:0,hits:0,until:0,last:0,aimX:.5,aimY:.46,targets:[],flash:0,raf:0,closed:false};
+ const state={pane,canvas,g,onExit,onReward,kit:(()=>{try{const k=JSON.parse(localStorage.getItem('neon-city-7-inventory-v1')||'null')?.kit;return [0,1,2].includes(k)?k:0}catch{return 0}})(),round:false,score:0,shots:0,hits:0,until:0,last:0,aimX:.5,aimY:.46,targets:[],flash:0,raf:0,closed:false};
  active=state;const token=++loading;
  function text(){el('rangeScore').textContent=state.score+' ОЧКОВ · '+(state.round?Math.max(0,Math.ceil((state.until-performance.now())/1000)):'30')+' С';el('rangeKits').querySelectorAll('button').forEach((b,i)=>b.classList.toggle('active',i===state.kit))}
  el('rangeKits').innerHTML=kits.map((k,i)=>'<button data-kit="'+i+'">'+k.name+'<small>'+k.label+'</small></button>').join('');
