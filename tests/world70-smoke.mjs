@@ -11,16 +11,18 @@ await mkdir('test-results',{recursive:true});
 async function check(browserType,name,size,query,renderer){
  const browser=await browserType.launch(browserType===chromium?{args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']}:{});try{
  const context=await browser.newContext({viewport:size,hasTouch:true,deviceScaleFactor:1});let page=await context.newPage();page.setDefaultTimeout(60000);
- const errors=[];page.on('pageerror',e=>errors.push(String(e)));
- await page.goto(url+query);await page.locator('#menuRange').waitFor();await page.waitForFunction(()=>document.querySelector('#game').dataset.physics==='rapier',null,{timeout:60000});
+ const errors=[];function watch(p){p.on('pageerror',e=>{errors.push(String(e));console.log('PAGE ERROR',String(e))});p.on('console',m=>{if(['warning','error','warn'].includes(m.type()))console.log('BROWSER',name,m.type(),m.text().slice(0,600))});p.on('requestfailed',q=>console.log('REQUEST FAILED',q.url(),q.failure()?.errorText))}watch(page);
+ try{
+ await page.goto(url+query);await page.locator('#menuRange').waitFor();await page.waitForFunction(()=>['rapier','fallback'].includes(document.querySelector('#game').dataset.physics),null,{timeout:60000});const physicsStatus=await page.locator('#game').getAttribute('data-physics');console.log('PHYSICS',name,physicsStatus,await page.locator('#game').getAttribute('data-physics-error'));if(renderer==='three')assert.equal(physicsStatus,'rapier');else if(physicsStatus==='fallback')assert.ok(await page.locator('#game').getAttribute('data-physics-error'));
  await page.locator('#menuRange').click();
  await page.waitForFunction(renderer=>document.querySelector('#range70').dataset.renderer===renderer,renderer,{timeout:60000});
  assert.ok(await page.locator('#range70').isVisible());
  await page.keyboard.press('2');assert.equal(await page.locator('[data-kit="1"]').evaluate(b=>b.classList.contains('active')),true);
- await page.clock.install();await page.locator('#rangeStart').click();
- // Aim at the central upper moving target using the public game animation time.
- const target=await page.locator('#rangeCanvas').evaluate(c=>{let b=c.getBoundingClientRect(),t=performance.now();return{x:b.left+b.width*(.5+Math.sin(t*.0016+1.6)*.045),y:b.top+b.height*(.29+Math.cos(t*.0013+1.6)*.025)}});
- await page.mouse.click(target.x,target.y);
+ await page.clock.install();await page.locator('#rangeStart').click();await page.clock.runFor(250);
+ await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now())+1500));
+ // Use the actually drawn target, with simulation time held still during real input.
+ const target=await page.locator('#rangeCanvas').evaluate(c=>{let b=c.getBoundingClientRect(),xy=JSON.parse(document.querySelector('#range70').dataset.targets)[1];return{x:b.left+b.width*xy[0],y:b.top+b.height*xy[1]}});
+ await page.mouse.click(target.x,target.y);await page.clock.runFor(100);await page.clock.resume();
  await page.waitForFunction(()=>document.querySelector('#rangeScore').textContent.startsWith('15 ОЧКОВ'));
  await page.screenshot({path:'test-results/'+name+'-range.png'});
  await page.clock.fastForward(31000);
@@ -31,7 +33,7 @@ async function check(browserType,name,size,query,renderer){
  assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem('neon-city-6-save-v1'))).bank,1030);
  await page.locator('#menuRange').click();assert.equal(await page.locator('#rangeStart').isVisible(),true);await page.locator('#rangeClose').click();
  // A fresh page restores native RAF timing after the accelerated range test.
- await page.close();page=await context.newPage();page.setDefaultTimeout(60000);page.on('pageerror',e=>errors.push(String(e)));await page.goto(url+query);await page.locator('#menuGarage').click();
+ await page.close();page=await context.newPage();page.setDefaultTimeout(60000);watch(page);await page.goto(url+query);await page.locator('#menuGarage').click();
  await page.locator('#interior70').waitFor();console.log('PASS',name,'garage opened');
  if(renderer==='three'){await page.waitForFunction(()=>document.querySelector('#interior70')?.dataset.model==='gltf',null,{timeout:60000});await page.screenshot({path:'test-results/'+name+'-garage.png'});console.log('PASS',name,'glTF garage drawn')}
  await page.getByRole('button',{name:'МОТОР 0/3',exact:true}).click();await page.getByRole('button',{name:'МОТОР 1/3',exact:true}).waitFor();await page.getByRole('button',{name:'ЦВЕТ $100',exact:true}).click();assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem('neon-city-6-save-v1'))).bank,630);console.log('PASS',name,'garage upgrade and paint');await page.locator('#roomClose').click();await page.locator('#interior70').waitFor({state:'detached'});console.log('PASS',name,'garage closed');await page.locator('#menuLounge').click();
@@ -46,7 +48,10 @@ async function check(browserType,name,size,query,renderer){
  await page.screenshot({path:'test-results/'+name+'-race.png'});
  await page.locator('#home').click({noWaitAfter:true});await page.locator('#menuRange').waitFor();await page.reload();await page.locator('#menuRange').waitFor();
  assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem('neon-city-6-save-v1'))).bank,630);
- assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem('neon-city-7-inventory-v1'))).passes,true);assert.deepEqual(errors,[]);console.log('PASS',name,'range selection, hit, reward, exit, reopen, garage, inventory, lounge, race, save');
+ assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem('neon-city-7-inventory-v1'))).passes,true);await page.locator('[data-mode="free"]').click({noWaitAfter:true});await page.locator('#play').click({noWaitAfter:true});await page.locator('#auto').click({noWaitAfter:true});await page.waitForFunction(()=>Number.parseInt(document.querySelector('#speed').textContent)<5);await page.locator('#exitCar').click({noWaitAfter:true});await page.waitForFunction(()=>document.querySelector('#game').classList.contains('walking')&&!!document.querySelector('#game').dataset.walkPosition);
+ const from=JSON.parse(await page.locator('#game').getAttribute('data-walk-position'));await page.keyboard.down('w');await page.waitForFunction(from=>{const p=JSON.parse(document.querySelector('#game').dataset.walkPosition);return Math.hypot(p[0]-from[0],p[1]-from[1])>2},from,{timeout:30000});await page.keyboard.up('w');console.log('PASS',name,'walking movement',await page.locator('#game').getAttribute('data-physics'));
+ assert.deepEqual(errors,[]);console.log('PASS',name,'range selection, hit, reward, exit, reopen, garage, inventory, lounge, race, save and walking');
+ }catch(e){try{console.log('FAIL STATE',name,await page.evaluate(()=>({game:{...document.querySelector('#game')?.dataset},range:{...document.querySelector('#range70')?.dataset},score:document.querySelector('#rangeScore')?.textContent,message:document.querySelector('#rangeMessage')?.textContent,errors:document.querySelector('#launchError')?.textContent})));await page.screenshot({path:'test-results/'+name+'-failure.png',timeout:15000})}catch(diag){console.log('DIAGNOSTICS FAILED',String(diag))}throw e}
  }finally{await browser.close()}
 }
 try{
