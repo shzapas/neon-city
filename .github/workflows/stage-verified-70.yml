@@ -1,0 +1,37 @@
+name: Stage exact verified NEON CITY 7.0
+on:
+  push:
+    branches: ['release/7.0-verified']
+    paths: ['.github/workflows/stage-verified-70.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: release/7.0-verified
+      - name: Fetch and verify exact tested archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = shzapas/neon-city
+          test "$GITHUB_REF" = refs/heads/release/7.0-verified
+          gh api repos/shzapas/neon-city/actions/runs/50023505219 --jq '.conclusion' | grep -x success
+          gh api repos/shzapas/neon-city/actions/artifacts/17101452017/zip > /tmp/verified70.zip
+          echo 'a10156c93e0834915318e6a8e6d39249a28e27ad2aaf3a9f03dd4a79fa35291d  /tmp/verified70.zip' | sha256sum -c -
+          mkdir -p /tmp/verified70
+          unzip -q /tmp/verified70.zip -d /tmp/verified70
+          (cd /tmp/verified70 && sha256sum -c SHA256SUMS)
+          cp -a /tmp/verified70/. .
+          sha256sum -c SHA256SUMS
+          git add -f .nojekyll SHA256SUMS index.html graphics-63.mjs interior-70.mjs physics-70.mjs range-70.js range-visual-70.mjs assets vendor
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Stage exact CI-verified static release 7.0'
+          git push origin HEAD:refs/heads/release/7.0-verified
+          git rev-parse HEAD

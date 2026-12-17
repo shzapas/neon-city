@@ -113,9 +113,12 @@ export function createGraphics(root, sourceCanvas, worldData) {
     const v={body,cabin,top,w,roof};shapeCache.set(shape,v);return v;
   }
   function piece(group,geometry,material,x,y,z,sx=1,sy=1,sz=1){let m=new T.Mesh(geometry,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);group.add(m);return m}
+  const modelTemplates=new Map();let loaderPromise=null;
+  function modelTemplate(shape){if(!modelTemplates.has(shape)){const job=(loaderPromise??=import('./vendor/addons/loaders/GLTFLoader.js').then(m=>new m.GLTFLoader())).then(loader=>loader.loadAsync('./assets/car-'+shape+'.gltf')).then(gltf=>{if(dead){gltf.scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});return null}gltf.scene.traverse(o=>{if(o.isMesh){geometries.push(o.geometry);materials.push(o.material)}});return gltf.scene}).catch(()=>null);modelTemplates.set(shape,job)}return modelTemplates.get(shape)}
   function makeCar(shape,k,police){
     const q=shapeGeometry(shape),p=paint(k),group=new T.Group();
-    piece(group,q.body,p,0,0,0);piece(group,q.cabin,glass,0,0,0);piece(group,q.top,p,0,0,0);
+    const original=[piece(group,q.body,p,0,0,0),piece(group,q.cabin,glass,0,0,0),piece(group,q.top,p,0,0,0)];
+    modelTemplate(shape).then(template=>{if(dead||!template||!group.parent)return;const shell=new T.Group();template.traverse(o=>{if(o.isMesh&&['body_paint','glass','roof_paint'].includes(o.name)){const mesh=new T.Mesh(o.geometry,o.name==='glass'?glass:p);mesh.position.copy(o.position);mesh.rotation.copy(o.rotation);mesh.castShadow=true;mesh.receiveShadow=true;shell.add(mesh)}});if(shell.children.length===3){for(const m of original)m.visible=false;group.add(shell);root.dataset.vehicleModel='gltf'}});
     const wheels=[];
     for(const side of [-1,1])for(const z of [-3.65,3.65]){
       let mount=new T.Group(),w=new T.Group();mount.position.set(side*3.67*q.w,1.32,z);mount.rotation.z=Math.PI/2;mount.add(w);group.add(mount);wheels.push(w);
@@ -141,10 +144,11 @@ export function createGraphics(root, sourceCanvas, worldData) {
   }
   const headlight=new T.SpotLight(0xe3f4ff,1400,66,Math.PI/7,.65,1.2);
   scene.add(headlight,headlight.target);
+  function removeCar(a){scene.remove(a.group);a.group.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}
   function begin(){frame++;for(const a of actors.values())a.seen=false;headlight.intensity=0}
   function car(actor,k,police,t,player,shape,angle,px,pz,daylight){
     let a=actors.get(actor),p=paint(k);
-    if(!a||a.shape!==shape||a.paint!==p||a.police!==police){if(a)scene.remove(a.group);a=makeCar(shape,k,police);actors.set(actor,a)}
+    if(!a||a.shape!==shape||a.paint!==p||a.police!==police){if(a)removeCar(a);a=makeCar(shape,k,police);actors.set(actor,a)}
     a.seen=true;a.group.position.set(px,0,pz);a.group.rotation.y=angle;
     const elapsed=a.lastT==null?0:Math.min(.1,Math.max(0,t-a.lastT));a.lastT=t;a.spin=(a.spin||0)+elapsed*(actor.v||0)/1.34;for(const w of a.wheels)w.rotation.y=a.spin;
     if(a.bar)a.bar.material=Math.sin(t*15)>0?red:blue;
@@ -155,19 +159,19 @@ export function createGraphics(root, sourceCanvas, worldData) {
   function render(eye,target,wide,daylight,rain,dyn){
     if(lost||dead)throw Error('Three.js context lost');
     const w=sourceCanvas.clientWidth,h=sourceCanvas.clientHeight;
-    if(w!==width||h!==height){width=w;height=h;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,quality==='high'?1.7:1.15));renderer.setSize(Math.max(1,w),Math.max(1,h),false)}
+    if(w!==width||h!==height){width=w;height=h;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,quality==='high'?1.7:1.15,Math.sqrt((quality==='high'?1800000:550000)/Math.max(1,w*h))));renderer.setSize(Math.max(1,w),Math.max(1,h),false)}
     camera.aspect=Math.max(1,w)/Math.max(1,h);camera.fov=wide?60:72;camera.updateProjectionMatrix();camera.position.fromArray(eye);camera.lookAt(...target);
     scene.background.copy(night).lerp(day,daylight);scene.fog.color.copy(scene.background);
     hemi.intensity=.85+daylight*1.0;sun.intensity=.4+daylight*2.0;fill.intensity=.65-daylight*.35;
     streetMat.roughness=rain?.28:.88;streetMat.metalness=rain?.35:.05;streetMat.envMapIntensity=rain?.85:.19;
     sun.position.set(target[0]-50,95,target[2]-40);sun.target.position.set(target[0],0,target[2]);sun.target.updateMatrixWorld();
-    for(const [key,a] of actors)if(!a.seen){scene.remove(a.group);actors.delete(key)}
+    for(const [key,a] of actors)if(!a.seen){removeCar(a);actors.delete(key)}
     dynamic(dyn);
     renderer.render(scene,camera);
     if(canvas.style.display==='none'){canvas.style.display='block';sourceCanvas.style.visibility='hidden';root.dataset.renderer='three';}
     root.dataset.drawCalls=String(renderer.info.render.calls);
   }
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true});
-  function destroy(){if(dead)return;dead=true;canvas.remove();sourceCanvas.style.visibility='visible';for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();envTarget.dispose();renderer.dispose();renderer.forceContextLoss();root.dataset.renderer='legacy'}
+  function destroy(){if(dead)return;dead=true;for(const a of actors.values())removeCar(a);actors.clear();canvas.remove();sourceCanvas.style.visibility='visible';for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();envTarget.dispose();renderer.dispose();renderer.forceContextLoss();root.dataset.renderer='legacy'}
   return {begin,car,render,destroy,setQuality,get quality(){return quality}};
 }

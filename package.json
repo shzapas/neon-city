@@ -1,0 +1,16 @@
+{
+  "name": "neon-city",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare7": "node tools/prepare-world70.mjs",
+    "test7": "node tests/world70-smoke.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.18.0",
+    "three": "0.160.0"
+  },
+  "devDependencies": {
+    "playwright": "1.51.1"
+  }
+}
