@@ -118,11 +118,11 @@ export function createGraphics(root, sourceCanvas, worldData) {
     piece(group,q.body,p,0,0,0);piece(group,q.cabin,glass,0,0,0);piece(group,q.top,p,0,0,0);
     const wheels=[];
     for(const side of [-1,1])for(const z of [-3.65,3.65]){
-      let w=new T.Group();w.position.set(side*3.67*q.w,1.32,z);w.rotation.z=Math.PI/2;group.add(w);wheels.push(w);
+      let mount=new T.Group(),w=new T.Group();mount.position.set(side*3.67*q.w,1.32,z);mount.rotation.z=Math.PI/2;mount.add(w);group.add(mount);wheels.push(w);
       piece(w,gWheel,rubber,0,0,0);
       piece(w,gRim,alloy,0,-side*.73,0);
       const ring=piece(w,gTire,rubber,0,-side*.55,0);ring.rotation.x=Math.PI/2;
-      for(let j=0;j<5;j++){let a=j*Math.PI*2/5;let m=piece(w,gBox,dark,Math.sin(a)*.42,-side*.81,Math.cos(a)*.42,.15,.06,.65);m.rotation.y=a}
+      const spokes=new T.InstancedMesh(gBox,dark,5),dummy=new T.Object3D();for(let j=0;j<5;j++){let a=j*Math.PI*2/5;dummy.position.set(Math.sin(a)*.42,-side*.81,Math.cos(a)*.42);dummy.rotation.y=a;dummy.scale.set(.15,.06,.65);dummy.updateMatrix();spokes.setMatrixAt(j,dummy.matrix)}w.add(spokes);
       piece(w,gRim,dark,0,-side*.83,0,.3,.75,.3);
     }
     for(const side of [-1,1]){
@@ -146,7 +146,7 @@ export function createGraphics(root, sourceCanvas, worldData) {
     let a=actors.get(actor),p=paint(k);
     if(!a||a.shape!==shape||a.paint!==p||a.police!==police){if(a)scene.remove(a.group);a=makeCar(shape,k,police);actors.set(actor,a)}
     a.seen=true;a.group.position.set(px,0,pz);a.group.rotation.y=angle;
-    for(const w of a.wheels)w.rotation.y=t*(actor.v||0)*.65;
+    const elapsed=a.lastT==null?0:Math.min(.1,Math.max(0,t-a.lastT));a.lastT=t;a.spin=(a.spin||0)+elapsed*(actor.v||0)/1.34;for(const w of a.wheels)w.rotation.y=a.spin;
     if(a.bar)a.bar.material=Math.sin(t*15)>0?red:blue;
     if(player){const s=Math.sin(angle),c=Math.cos(angle);headlight.position.set(px+s*6,1.65,pz+c*6);headlight.target.position.set(px+s*45,0,pz+c*45);headlight.intensity=1400*(1-daylight)}
   }
