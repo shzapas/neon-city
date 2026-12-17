@@ -113,9 +113,12 @@ export function createGraphics(root, sourceCanvas, worldData) {
     const v={body,cabin,top,w,roof};shapeCache.set(shape,v);return v;
   }
   function piece(group,geometry,material,x,y,z,sx=1,sy=1,sz=1){let m=new T.Mesh(geometry,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);group.add(m);return m}
+  const modelTemplates=new Map();let loaderPromise=null;
+  function modelTemplate(shape){if(!modelTemplates.has(shape)){const job=(loaderPromise??=import('./vendor/addons/loaders/GLTFLoader.js').then(m=>new m.GLTFLoader())).then(loader=>loader.loadAsync('./assets/car-'+shape+'.gltf')).then(gltf=>{if(dead){gltf.scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});return null}gltf.scene.traverse(o=>{if(o.isMesh){geometries.push(o.geometry);materials.push(o.material)}});return gltf.scene}).catch(()=>null);modelTemplates.set(shape,job)}return modelTemplates.get(shape)}
   function makeCar(shape,k,police){
     const q=shapeGeometry(shape),p=paint(k),group=new T.Group();
-    piece(group,q.body,p,0,0,0);piece(group,q.cabin,glass,0,0,0);piece(group,q.top,p,0,0,0);
+    const original=[piece(group,q.body,p,0,0,0),piece(group,q.cabin,glass,0,0,0),piece(group,q.top,p,0,0,0)];
+    modelTemplate(shape).then(template=>{if(dead||!template||!group.parent)return;const shell=new T.Group();template.traverse(o=>{if(o.isMesh&&['body_paint','glass','roof_paint'].includes(o.name)){const mesh=new T.Mesh(o.geometry,o.name==='glass'?glass:p);mesh.position.copy(o.position);mesh.rotation.copy(o.rotation);mesh.castShadow=true;mesh.receiveShadow=true;shell.add(mesh)}});if(shell.children.length===3){for(const m of original)m.visible=false;group.add(shell);root.dataset.vehicleModel='gltf'}});
     const wheels=[];
     for(const side of [-1,1])for(const z of [-3.65,3.65]){
       let mount=new T.Group(),w=new T.Group();mount.position.set(side*3.67*q.w,1.32,z);mount.rotation.z=Math.PI/2;mount.add(w);group.add(mount);wheels.push(w);
