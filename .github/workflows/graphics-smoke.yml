@@ -1,0 +1,26 @@
+name: Graphics 6.3 smoke tests
+on:
+  push:
+    branches: ['feature/graphics-6.3']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright@1.51.1
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node --check realistic-renderer.js
+      - run: node tests/graphics-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: graphics-smoke-screenshots
+          path: test-*.png
+          if-no-files-found: ignore
