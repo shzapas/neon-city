@@ -16,14 +16,14 @@ const el=id=>document.getElementById(id);
 function launch(root,onExit,onReward){
  if(active)return;
  const pane=el('range70')||mount(root),canvas=el('rangeCanvas'),g=canvas.getContext('2d');
- pane.hidden=false;pane.dataset.renderer='canvas';
+ pane.hidden=false;pane.dataset.renderer='canvas';el('rangeStart').hidden=false;el('rangeStart').textContent='СТАРТ';
  const state={pane,canvas,g,onExit,onReward,kit:0,round:false,score:0,shots:0,hits:0,until:0,last:0,aimX:.5,aimY:.46,targets:[],flash:0,raf:0,closed:false};
  active=state;const token=++loading;
  function text(){el('rangeScore').textContent=state.score+' ОЧКОВ · '+(state.round?Math.max(0,Math.ceil((state.until-performance.now())/1000)):'30')+' С';el('rangeKits').querySelectorAll('button').forEach((b,i)=>b.classList.toggle('active',i===state.kit))}
  el('rangeKits').innerHTML=kits.map((k,i)=>'<button data-kit="'+i+'">'+k.name+'<small>'+k.label+'</small></button>').join('');
  el('rangeKits').querySelectorAll('button').forEach(b=>b.onclick=()=>{state.kit=Number(b.dataset.kit);text()});
  function resetTargets(){state.targets=Array.from({length:6},(_,i)=>({x:.18+(i%3)*.32,y:.29+Math.floor(i/3)*.24,phase:i*1.6,hitUntil:0}))}
- resetTargets();text();el('rangeMessage').textContent='Выбери бластер. Коснись мишени или наведи прицел и нажми «Импульс».';
+ resetTargets();text();el('rangeMessage').textContent='Выбери бластер (1–3). Мышь / касание — прицел; клик / пробел — импульс; Esc — выход.';
  function end(){
    if(!state.round)return;state.round=false;
    const reward=Math.min(600,state.score*2);
@@ -36,7 +36,7 @@ function launch(root,onExit,onReward){
    state.score=state.hits=state.shots=0;state.last=0;state.round=true;state.until=performance.now()+30000;resetTargets();el('rangeStart').hidden=true;el('rangeMessage').textContent='Попадай по светящимся мишеням';text();
  }
  function close(){
-   if(state.closed)return;state.closed=true;active=null;++loading;cancelAnimationFrame(state.raf);
+   if(state.closed)return;state.closed=true;active=null;++loading;cancelAnimationFrame(state.raf);window.removeEventListener('keydown',keyboard);
    if(visual){visual.destroy();visual=null}pane.hidden=true;onExit();
  }
  function position(o,t){return [o.x+Math.sin(t*.0016+o.phase)*.045,o.y+Math.cos(t*.0013+o.phase)*.025]}
@@ -52,6 +52,8 @@ function launch(root,onExit,onReward){
  canvas.onpointerdown=e=>{e.preventDefault();aim(e);if(e.pointerType==='touch')fire()};
  canvas.onpointermove=e=>{if(e.pointerType==='mouse'||e.buttons)aim(e)};
  canvas.onpointerup=e=>{if(e.pointerType==='mouse')fire()};
+ function keyboard(e){if(e.repeat)return;if(['1','2','3'].includes(e.key)){state.kit=Number(e.key)-1;text()}else if(e.key==='Escape'){e.preventDefault();close()}else if(e.code==='Space'){e.preventDefault();fire()}else if(e.key==='Enter'){e.preventDefault();start()}}
+ window.addEventListener('keydown',keyboard);
  el('rangeFire').onclick=fire;el('rangeStart').onclick=start;el('rangeClose').onclick=close;
  function loop(t){
    if(state.closed)return;if(state.round&&t>=state.until)end();
