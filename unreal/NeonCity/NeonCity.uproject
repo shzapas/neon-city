@@ -1,0 +1,13 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.7",
+  "Category": "Games",
+  "Description": "Neon City PC vertical slice",
+  "Modules": [
+    {
+      "Name": "NeonCity",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ]
+}
