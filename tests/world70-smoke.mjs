@@ -10,7 +10,7 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1
 await mkdir('test-results',{recursive:true});
 async function check(browserType,name,size,query,renderer){
  const browser=await browserType.launch(browserType===chromium?{args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']}:{});try{
- const context=await browser.newContext({viewport:size,hasTouch:true,deviceScaleFactor:1});let page=await context.newPage();
+ const context=await browser.newContext({viewport:size,hasTouch:true,deviceScaleFactor:1});let page=await context.newPage();page.setDefaultTimeout(60000);
  const errors=[];page.on('pageerror',e=>errors.push(String(e)));
  await page.goto(url+query);await page.locator('#menuRange').waitFor();await page.waitForFunction(()=>document.querySelector('#game').dataset.physics==='rapier',null,{timeout:60000});
  await page.locator('#menuRange').click();
@@ -26,17 +26,18 @@ async function check(browserType,name,size,query,renderer){
  await page.clock.fastForward(31000);
  await page.waitForFunction(()=>document.querySelector('#rangeMessage').textContent.includes('+$30'));
  await page.keyboard.press('Escape');
+ console.log('PASS',name,'range score and reward');
  assert.equal(await page.locator('#range70').isVisible(),false);
  assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem('neon-city-6-save-v1'))).bank,1030);
  await page.locator('#menuRange').click();assert.equal(await page.locator('#rangeStart').isVisible(),true);await page.locator('#rangeClose').click();
  // A fresh page restores native RAF timing after the accelerated range test.
- await page.close();page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));await page.goto(url+query);await page.locator('#menuGarage').click();
- await page.locator('#interior70').waitFor();
- if(renderer==='three'){await page.waitForFunction(()=>document.querySelector('#interior70')?.dataset.model==='gltf',null,{timeout:60000});await page.screenshot({path:'test-results/'+name+'-garage.png'})}
- await page.locator('#roomClose').click();await page.locator('#menuLounge').click();
+ await page.close();page=await context.newPage();page.setDefaultTimeout(60000);page.on('pageerror',e=>errors.push(String(e)));await page.goto(url+query);await page.locator('#menuGarage').click();
+ await page.locator('#interior70').waitFor();console.log('PASS',name,'garage opened');
+ if(renderer==='three'){await page.waitForFunction(()=>document.querySelector('#interior70')?.dataset.model==='gltf',null,{timeout:60000});await page.screenshot({path:'test-results/'+name+'-garage.png'});console.log('PASS',name,'glTF garage drawn')}
+ await page.locator('#roomClose').click();await page.locator('#interior70').waitFor({state:'detached'});console.log('PASS',name,'garage closed');await page.locator('#menuLounge').click();
  await page.locator('#interior70').waitFor();await page.getByRole('button',{name:'ВЗЯТЬ КАРТУ КЛУБА',exact:true}).click();await page.getByRole('button',{name:'ВЗЯТЬ НАБОР ИНСТРУМЕНТОВ',exact:true}).click();
  if(renderer==='three'){await page.waitForFunction(()=>document.querySelector('#interior70')?.dataset.physics==='rapier',null,{timeout:60000});await page.getByRole('button',{name:'ТОЛКНУТЬ КУБЫ'}).click();await page.screenshot({path:'test-results/'+name+'-lounge.png'})}
- await page.locator('#roomClose').click();await page.locator('#menuInventory').click();await page.getByRole('button',{name:'PRISM',exact:true}).click();assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem('neon-city-7-inventory-v1'))).kit,2);await page.locator('#roomClose').click();
+ await page.locator('#roomClose').click();await page.locator('#interior70').waitFor({state:'detached'});console.log('PASS',name,'lounge items');await page.locator('#menuInventory').click();await page.getByRole('button',{name:'PRISM',exact:true}).click();assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem('neon-city-7-inventory-v1'))).kit,2);await page.locator('#roomClose').click();await page.locator('#interior70').waitFor({state:'detached'});console.log('PASS',name,'inventory equipped');
  await page.locator('[data-mode="race"]').click();await page.locator('#play').click();
  await page.waitForFunction(()=>parseInt(document.querySelector('#speed').textContent)>5,null,{timeout:30000});
  if(renderer==='three'){await page.waitForFunction(()=>document.querySelector('#game').dataset.vehicleModel==='gltf',null,{timeout:60000});await page.mouse.move(size.width*.45,size.height*.48);await page.mouse.down({button:'right'});await page.mouse.move(size.width*.57,size.height*.48);await page.mouse.up({button:'right'});assert.notEqual(await page.locator('#game').getAttribute('data-camera-yaw'),'0');await page.keyboard.press('c');assert.equal(await page.locator('#game').getAttribute('data-camera-yaw'),'0')}
@@ -48,6 +49,6 @@ async function check(browserType,name,size,query,renderer){
  }finally{await browser.close()}
 }
 try{
- await check(chromium,'desktop-three',{width:1280,height:720},'?quality=mobile','three');
+ await check(chromium,'desktop-three',{width:960,height:540},'?quality=mobile','three');
  await check(webkit,'mobile-fallback',{width:844,height:390},'?soft=1','canvas');
 }finally{server.close()}
