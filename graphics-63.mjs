@@ -7,6 +7,22 @@ export function createGraphics(root, sourceCanvas, worldData) {
   Object.assign(canvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',display:'none'});
   sourceCanvas.insertAdjacentElement('afterend',canvas);
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(60,1,.5,1000);
+  const rearCamera=new T.PerspectiveCamera(42,256/72,.5,380);
+  const rearTarget=new T.WebGLRenderTarget(256,72,{depthBuffer:true});
+  rearTarget.texture.colorSpace=T.SRGBColorSpace;
+  const rearPixels=new Uint8Array(256*72*4);
+  let rearReady=false,lastRear=-1000,rearDisabled=false;
+  function rearView(car){
+    if(!car||rearDisabled)return;
+    const now=performance.now();if(now-lastRear<(quality==='high'?125:250))return;lastRear=now;
+    const c=document.getElementById('mirrorCanvas72'),ctx=c?.getContext('2d');if(!ctx)return;
+    const x=Math.sin(car.a),z=Math.cos(car.a);rearCamera.position.set(car.x-x*7,4.6,car.z-z*7);rearCamera.lookAt(car.x-x*50,3.8,car.z-z*50);
+    const prev=renderer.getRenderTarget(),shadow=renderer.shadowMap.autoUpdate;
+    try{renderer.shadowMap.autoUpdate=false;renderer.setRenderTarget(rearTarget);sky.position.copy(rearCamera.position);renderer.render(scene,rearCamera);renderer.readRenderTargetPixels(rearTarget,0,0,256,72,rearPixels);
+      const img=ctx.createImageData(256,72);for(let y=0;y<72;y++)for(let x=0;x<256;x++){const a=((71-y)*256+(255-x))*4,b=(y*256+x)*4;img.data[b]=rearPixels[a];img.data[b+1]=rearPixels[a+1];img.data[b+2]=rearPixels[a+2];img.data[b+3]=255}ctx.putImageData(img,0,0);rearReady=true;root.dataset.mirror='3d';document.getElementById('mirrorLabel72').textContent='REAR VIEW';
+    }catch(e){rearReady=false;rearDisabled=true;console.warn('Rear view fallback',e)}
+    finally{renderer.setRenderTarget(prev);renderer.shadowMap.autoUpdate=shadow;sky.position.copy(camera.position)}
+  }
   const night=new T.Color('#101a31'), day=new T.Color('#b6d6ee');
   scene.background=night.clone();scene.fog=new T.Fog(scene.background.clone(),100,680);
   renderer.outputColorSpace=T.SRGBColorSpace;
@@ -181,7 +197,7 @@ export function createGraphics(root, sourceCanvas, worldData) {
   }
   function setQuality(q){quality=q==='high'?'high':'mobile';renderer.shadowMap.enabled=quality==='high';sun.castShadow=quality==='high';sun.shadow.mapSize.set(quality==='high'?2048:1024,quality==='high'?2048:1024);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}width=0;root.dataset.quality=quality}
   setQuality(query.get('quality')==='high'?'high':'mobile');
-  function render(eye,target,wide,daylight,rain,dyn){
+  function render(eye,target,wide,daylight,rain,dyn,rear=null){
     if(lost||dead)throw Error('Three.js context lost');
     const w=sourceCanvas.clientWidth,h=sourceCanvas.clientHeight;
     if(w!==width||h!==height){width=w;height=h;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,quality==='high'?1.7:1.15,Math.sqrt((quality==='high'?1800000:550000)/Math.max(1,w*h))));renderer.setSize(Math.max(1,w),Math.max(1,h),false)}
@@ -194,9 +210,9 @@ export function createGraphics(root, sourceCanvas, worldData) {
     dynamic(dyn);
     renderer.render(scene,camera);
     if(canvas.style.display==='none'){canvas.style.display='block';sourceCanvas.style.visibility='hidden';root.dataset.renderer='three';}
-    root.dataset.drawCalls=String(renderer.info.render.calls);root.dataset.graphicsVersion='7.1';root.dataset.wetRoad=rain?'wet':'dry';root.dataset.decorInstances=String(props.reduce((n,m)=>n+m.count,0));
+    const mainCalls=renderer.info.render.calls;rearView(rear);root.dataset.drawCalls=String(mainCalls);root.dataset.graphicsVersion='7.1';root.dataset.wetRoad=rain?'wet':'dry';root.dataset.decorInstances=String(props.reduce((n,m)=>n+m.count,0));
   }
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true});
-  function destroy(){if(dead)return;dead=true;for(const a of actors.values())removeCar(a);actors.clear();for(const m of [...props,lightPools])m.dispose();canvas.remove();sourceCanvas.style.visibility='visible';for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();envTarget.dispose();renderer.dispose();renderer.forceContextLoss();root.dataset.renderer='legacy'}
-  return {begin,car,render,destroy,setQuality,get quality(){return quality}};
+  function destroy(){if(dead)return;dead=true;for(const a of actors.values())removeCar(a);actors.clear();for(const m of [...props,lightPools])m.dispose();canvas.remove();sourceCanvas.style.visibility='visible';for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const t of textures)t.dispose();envTarget.dispose();rearTarget.dispose();renderer.dispose();renderer.forceContextLoss();root.dataset.renderer='legacy'}
+  return {begin,car,render,destroy,setQuality,get quality(){return quality},get rearReady(){return rearReady}};
 }
