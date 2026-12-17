@@ -14,9 +14,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save --ignore-scripts playwright@1.51.1
+      - run: npm install --ignore-scripts
+      - run: npm run prepare7
       - run: npx playwright install --with-deps chromium webkit
-      - run: node --check range-70.js && node --check range-visual-70.mjs && node tests/world70-smoke.mjs
+      - run: node --check range-70.js && node --check range-visual-70.mjs && node --check physics-70.mjs && node --check interior-70.mjs && node --check graphics-63.mjs && npm run test7
+      - name: Stage tested static release
+        run: |
+          mkdir -p release
+          cp index.html range-70.js range-visual-70.mjs graphics-63.mjs physics-70.mjs interior-70.mjs .nojekyll release/
+          cp -R assets vendor release/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: world70-tested-static-site
+          path: release/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
