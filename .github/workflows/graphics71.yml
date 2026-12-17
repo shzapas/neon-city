@@ -1,0 +1,56 @@
+name: Graphics 7.1 verification
+on:
+  push:
+    branches: ['feature/7.1-cinematic-graphics']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: graphics71-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      TEST_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Check gameplay code unchanged
+        run: |
+          git fetch --depth=1 origin f020f6df8b9c8c2a31ae87e3a1ead59aa0ba5167
+          git show f020f6df8b9c8c2a31ae87e3a1ead59aa0ba5167:index.html > /tmp/old.html
+          node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; const before=fs.readFileSync('/tmp/old.html','utf8').replace('NEON CITY 7.0 — District Expansion','NEON CITY 7.1 — Cinematic Graphics').replaceAll('7.0.0','7.1.0'); assert.equal(fs.readFileSync('index.html','utf8'),before);"
+          git diff --exit-code f020f6df8b9c8c2a31ae87e3a1ead59aa0ba5167 -- physics-70.mjs range-70.js range-visual-70.mjs assets vendor
+      - run: node --check graphics-63.mjs && node --check interior-70.mjs && node tests/graphics71-smoke.mjs
+      - run: npm run test7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: graphics71-${{ matrix.browser }}
+          path: test-results/
+      - name: Create updated checksum manifest
+        if: matrix.browser == 'chromium'
+        run: |
+          mkdir -p release
+          cp index.html range-70.js range-visual-70.mjs graphics-63.mjs physics-70.mjs interior-70.mjs .nojekyll release/
+          cp -R assets vendor release/
+          cd release
+          find . -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/sha71
+          cp /tmp/sha71 SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: matrix.browser == 'chromium'
+        with:
+          name: graphics71-static-candidate
+          path: release/
+          include-hidden-files: true
