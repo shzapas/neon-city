@@ -3,7 +3,7 @@ import {createServer} from 'node:http';
 import {readFile,mkdir} from 'node:fs/promises';
 import {createCityPhysics,createRoomPhysics} from '../physics-70.mjs';
 import {chromium,webkit} from 'playwright';
-const routes={'/':'index.html','/range-70.js':'range-70.js','/range-visual-70.mjs':'range-visual-70.mjs','/graphics-63.mjs':'graphics-63.mjs','/physics-70.mjs':'physics-70.mjs','/interior-70.mjs':'interior-70.mjs'};
+const routes={'/':'index.html','/range-70.js':'range-70.js','/range-visual-70.mjs':'range-visual-70.mjs','/graphics-63.mjs':'graphics-63.mjs','/physics-70.mjs':'physics-70.mjs','/interior-70.mjs':'interior-70.mjs','/drive-72.js':'drive-72.js','/audio-72.js':'audio-72.js'};
 const physics=await createCityPhysics();const movement=physics.walk({x:38,z:75},10,0);assert.ok(movement.x<41,'Rapier blocks building wall');const room=await createRoomPhysics();const before=room.bodies[0].translation().y;room.push(0);for(let i=0;i<60;i++)room.step(1/60);assert.ok(Math.abs(room.bodies[0].translation().y-before)>.01);room.destroy();console.log('PASS actual Rapier collision and rigid bodies');
 const server=createServer(async(req,res)=>{const pathname=new URL(req.url,'http://localhost').pathname;const file=routes[pathname]||(/^\/(vendor|assets)\/[a-zA-Z0-9_./-]+$/.test(pathname)&&!pathname.includes('..')?pathname.slice(1):null);if(!file){res.writeHead(404);res.end();return}try{res.setHeader('Content-Type',file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.gltf')?'model/gltf+json':file.endsWith('.wasm')?'application/wasm':'text/javascript');res.end(await readFile(file))}catch(e){res.writeHead(500);res.end(String(e))}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
